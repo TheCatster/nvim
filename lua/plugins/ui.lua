@@ -23,7 +23,7 @@ return {
         event = "VeryLazy",
         dependencies = { "nvim-tree/nvim-web-devicons" },
         opts = {
-            options = { theme = "catppuccin", globalstatus = true },
+            options = { theme = "catppuccin-nvim", globalstatus = true },
         },
     },
 
@@ -36,8 +36,8 @@ return {
             replace = {
                 key = {
                     { "<Space>", "SPC" },
-                    { "<CR>", "RET" },
-                    { "<Tab>", "TAB" },
+                    { "<CR>",    "RET" },
+                    { "<Tab>",   "TAB" },
                     function(key)
                         return require("which-key.view").format(key)
                     end,
