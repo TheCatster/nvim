@@ -1,176 +1,166 @@
+-- LSP: native `vim.lsp.config` / `vim.lsp.enable` (Neovim 0.11+).
+-- nvim-lspconfig only supplies the default server configs; mason installs the
+-- servers and mason-lspconfig enables everything it installed.
+
+local servers = {
+    "asm_lsp",
+    "bashls",
+    "clangd",
+    "docker_compose_language_service",
+    "dockerls",
+    "html",
+    "jsonls",
+    "julials",
+    "lua_ls",
+    "pyright",
+    "rust_analyzer", -- installed by mason, but started by rustaceanvim
+    "svls",
+    "zls",
+}
+
+---@param client vim.lsp.Client
+---@param buf integer
+local function on_attach(client, buf)
+    local function map(mode, lhs, rhs, desc, extra)
+        vim.keymap.set(mode, lhs, rhs, vim.tbl_extend("force", { buffer = buf, desc = desc }, extra or {}))
+    end
+    local picker = function(name)
+        return function()
+            Snacks.picker[name]()
+        end
+    end
+
+    -- Navigation (fuzzy pickers; jump straight there when there is one result)
+    map("n", "gd", picker("lsp_definitions"), "Go To Definition")
+    map("n", "gD", picker("lsp_declarations"), "Go To Declaration")
+    map("n", "gi", picker("lsp_implementations"), "Go To Implementation")
+    map("n", "go", picker("lsp_type_definitions"), "Go To Type Definition")
+    map("n", "gr", picker("lsp_references"), "References", { nowait = true })
+    map("n", "<leader>cr", picker("lsp_references"), "References")
+    map("n", "<leader>cs", picker("lsp_workspace_symbols"), "Workspace Symbol")
+    map("n", "<leader>cS", picker("lsp_symbols"), "Document Symbols")
+
+    -- Info
+    map("n", "K", vim.lsp.buf.hover, "Hover")
+    map("n", "gs", vim.lsp.buf.signature_help, "Signature Help")
+    map("i", "<C-h>", vim.lsp.buf.signature_help, "Signature Help")
+
+    -- Actions (rustaceanvim provides grouped code actions for Rust buffers)
+    if client.name ~= "rust-analyzer" then
+        map({ "n", "x" }, "<leader>ca", vim.lsp.buf.code_action, "Code Action")
+        map({ "n", "x" }, "<F4>", vim.lsp.buf.code_action, "Code Action")
+    end
+    map("n", "<leader>cn", vim.lsp.buf.rename, "Rename Symbol")
+    map("n", "<F2>", vim.lsp.buf.rename, "Rename Symbol")
+    map({ "n", "x" }, "<F3>", function()
+        require("conform").format({ async = true })
+    end, "Format")
+
+    if client:supports_method("textDocument/inlayHint") then
+        map("n", "<leader>cI", function()
+            vim.lsp.inlay_hint.enable(not vim.lsp.inlay_hint.is_enabled({ bufnr = buf }), { bufnr = buf })
+        end, "Toggle Inlay Hints")
+    end
+end
+
 return {
-    "VonHeikemen/lsp-zero.nvim",
-    branch = "v3.x",
-    lazy = false,
-    dependencies = {
-        -- LSP Support
-        { "neovim/nvim-lspconfig" },
-        { "williamboman/mason.nvim" },
-        { "williamboman/mason-lspconfig.nvim" },
-        { "folke/trouble.nvim" },
-        {
-            "ray-x/lsp_signature.nvim",
-            event = "VeryLazy",
-            opts = {},
+    {
+        "neovim/nvim-lspconfig",
+        event = { "BufReadPre", "BufNewFile" },
+        dependencies = {
+            { "mason-org/mason.nvim" },
+            { "mason-org/mason-lspconfig.nvim" },
+            -- Loaded first so its completion capabilities are registered with
+            -- vim.lsp.config("*") before any server starts.
+            { "saghen/blink.cmp" },
         },
-        { "nvimdev/lspsaga.nvim",           opts = {} },
-        { "nvim-treesitter/nvim-treesitter" },
-        { "nvim-tree/nvim-web-devicons" },
-        {
-            "AckslD/nvim-FeMaco.lua",
-            opts = {},
-        },
-        { "kevinhwang91/nvim-ufo", dependencies = "kevinhwang91/promise-async" },
+        config = function()
+            -- Per-server overrides; merged on top of nvim-lspconfig's defaults.
+            vim.lsp.config("clangd", {
+                cmd = { "clangd", "--offset-encoding=utf-16" },
+            })
+            vim.lsp.config("lua_ls", {
+                settings = {
+                    Lua = {
+                        workspace = { checkThirdParty = false },
+                        completion = { callSnippet = "Replace" },
+                        hint = { enable = true },
+                    },
+                },
+            })
 
-        -- Autocompletion
-        { "hrsh7th/nvim-cmp" },
-        { "hrsh7th/cmp-nvim-lsp" },
-        { "L3MON4D3/LuaSnip" },
-    },
-    keys = {
-        { "<leader>cm", "<cmd>Mason<cr>",  desc = "Mason" },
-        { "<leader>cb", "<CMD>FeMaco<CR>", desc = "Evaluate Codeblock" },
-        {
-            "gd",
-            function()
-                vim.lsp.buf.definition()
-            end,
-            desc = "Go To Definition",
-        },
-        {
-            "K",
-            function()
-                vim.lsp.buf.hover()
-            end,
-            desc = "Hover",
-        },
-        {
-            "<leader>cs",
-            function()
-                vim.lsp.buf.workspace_symbol()
-            end,
-            desc = "Workspace Symbol",
-        },
-        {
-            "<leader>cd",
-            function()
-                vim.lsp.buf.open_float()
-            end,
-            desc = "Open Float",
-        },
-        {
-            "<leader>cd",
-            function()
-                vim.lsp.buf.open_float()
-            end,
-            desc = "Open Float",
-        },
-        {
-            "<leader>c[",
-            function()
-                vim.diagnostic.goto_next()
-            end,
-            desc = "Go To Next Trouble",
-        },
-        {
-            "<leader>c]",
-            function()
-                vim.diagnostic.goto_prev()
-            end,
-            desc = "Go To Previous Trouble",
-        },
-        {
-            "<leader>ca",
-            function()
-                vim.lsp.buf.code_action()
-            end,
-            desc = "Code Action",
-        },
-        {
-            "<leader>cr",
-            function()
-                vim.lsp.buf.references()
-            end,
-            desc = "References",
-        },
-        {
-            "<leader>cn",
-            function()
-                vim.lsp.buf.rename()
-            end,
-            desc = "Rename Symbol",
-        },
-        {
-            "<C-h>",
-            function()
-                vim.lsp.buf.signature_help()
-            end,
-            desc = "References",
-            mode = "i",
-        },
-    },
-    config = function()
-        vim.o.foldcolumn = "1"
-        vim.o.foldlevel = 99 -- Using ufo provider need a large value, feel free to decrease the value
-        vim.o.foldlevelstart = 99
-        vim.o.foldenable = true
-
-        -- Using ufo provider need remap `zR` and `zM`.
-        vim.keymap.set("n", "zR", require("ufo").openAllFolds)
-        vim.keymap.set("n", "zM", require("ufo").closeAllFolds)
-
-        require("ufo").setup({
-            provider_selector = function(_, _, _)
-                return { "treesitter", "indent" }
-            end
-        })
-
-        vim.diagnostic.config({
-            virtual_text = true,
-        })
-
-        local lsp_zero = require("lsp-zero")
-        lsp_zero.extend_lspconfig()
-
-        lsp_zero.on_attach(function(client, bufnr)
-            lsp_zero.default_keymaps({ buffer = bufnr })
-            lsp_zero.buffer_autoformat()
-        end)
-
-        require("mason").setup({})
-        require("mason-lspconfig").setup({
-            ensure_installed = {
-                "asm_lsp",
-                "bashls",
-                "clangd",
-                "docker_compose_language_service",
-                "dockerls",
-                "html",
-                "jsonls",
-                "julials",
-                "lua_ls",
-                "pyright",
-                "rust_analyzer",
-                "svls",
-                "zls",
-            },
-            handlers = {
-                lsp_zero.default_setup,
-                lua_ls = function()
-                    local lua_opts = lsp_zero.nvim_lua_ls()
-                    vim.lsp.config("lua_ls", { lua_opts })
+            vim.api.nvim_create_autocmd("LspAttach", {
+                group = vim.api.nvim_create_augroup("thecatster_lsp_attach", { clear = true }),
+                callback = function(ev)
+                    local client = vim.lsp.get_client_by_id(ev.data.client_id)
+                    if client then
+                        on_attach(client, ev.buf)
+                    end
                 end,
-            },
-        })
+            })
 
-        -- clangd fix
-        local cmp_nvim_lsp = require "cmp_nvim_lsp"
-        vim.lsp.config("clangd", {
-            capabilities = cmp_nvim_lsp.default_capabilities(),
-            cmd = {
-                "clangd",
-                "--offset-encoding=utf-16",
+            require("mason-lspconfig").setup({
+                ensure_installed = servers,
+                automatic_enable = {
+                    exclude = { "rust_analyzer" }, -- rustaceanvim owns rust-analyzer
+                },
+            })
+        end,
+    },
+
+    {
+        "mason-org/mason.nvim",
+        cmd = "Mason",
+        build = ":MasonUpdate",
+        keys = { { "<leader>cm", "<cmd>Mason<cr>", desc = "Mason" } },
+        opts = { ui = { border = "rounded" } },
+    },
+
+    -- Format on save (falls back to the LSP formatter, like lsp-zero's
+    -- buffer_autoformat did). Add per-filetype formatters as needed.
+    {
+        "stevearc/conform.nvim",
+        event = "BufWritePre",
+        cmd = "ConformInfo",
+        opts = {
+            formatters_by_ft = {
+                -- lua = { "stylua" },
+                -- python = { "ruff_format" },
             },
-        })
-    end,
+            default_format_opts = { lsp_format = "fallback" },
+            format_on_save = { timeout_ms = 1000 },
+        },
+    },
+
+    -- Lua LSP knows about the Neovim API and your plugins
+    {
+        "folke/lazydev.nvim",
+        ft = "lua",
+        opts = {
+            library = {
+                { path = "${3rd}/luv/library", words = { "vim%.uv" } },
+                { path = "snacks.nvim", words = { "Snacks" } },
+                "nvim-dap-ui",
+            },
+        },
+    },
+
+    -- Diagnostics / references list
+    {
+        "folke/trouble.nvim",
+        cmd = "Trouble",
+        opts = {},
+        keys = {
+            { "<leader>cx", "<cmd>Trouble diagnostics toggle<cr>", desc = "Diagnostics (Trouble)" },
+            { "<leader>cX", "<cmd>Trouble diagnostics toggle filter.buf=0<cr>", desc = "Buffer Diagnostics (Trouble)" },
+        },
+    },
+
+    -- Edit fenced code blocks in their own buffer with full LSP
+    {
+        "AckslD/nvim-FeMaco.lua",
+        cmd = "FeMaco",
+        opts = {},
+        keys = { { "<leader>cb", "<cmd>FeMaco<cr>", desc = "Edit Codeblock" } },
+    },
 }

@@ -1,35 +1,69 @@
 return {
-    "hrsh7th/nvim-cmp",
-    lazy = false,
-    dependencies = {
-        { "hrsh7th/cmp-nvim-lsp" },
-        { "L3MON4D3/LuaSnip" },
-        { "hrsh7th/cmp-path" },
-        { "hrsh7th/cmp-buffer" },
-        { "hrsh7th/cmp-nvim-lua" },
-        { "hrsh7th/cmp-emoji" },
-        { "hrsh7th/cmp-cmdline" },
-        { "windwp/nvim-autopairs", opts = {} },
-    },
-    config = function()
-        local cmp = require("cmp")
-
-        cmp.setup({
-            snippet = {
-                expand = function(args)
-                    require("luasnip").lsp_expand(args.body)
-                end,
+    {
+        "saghen/blink.cmp",
+        version = "1.*", -- prebuilt Rust fuzzy matcher is downloaded for release tags
+        event = { "InsertEnter", "CmdlineEnter" },
+        dependencies = { "L3MON4D3/LuaSnip" },
+        ---@module "blink.cmp"
+        ---@type blink.cmp.Config
+        opts = {
+            -- <C-y> accept, <C-n>/<C-p> select, <C-e> close, <C-space> open/docs,
+            -- <Tab>/<S-Tab> jump in snippets, <C-k> toggle signature help.
+            keymap = { preset = "default" },
+            appearance = { nerd_font_variant = "mono" },
+            completion = {
+                accept = { auto_brackets = { enabled = true } },
+                documentation = { auto_show = true, auto_show_delay_ms = 200 },
+                menu = { draw = { treesitter = { "lsp" } } },
             },
+            signature = { enabled = true },
+            snippets = { preset = "luasnip" },
             sources = {
-                { name = "nvim_lsp", group_index = 2 },
-                { name = "path", group_index = 2 },
-                { name = "luasnip", group_index = 2 },
-                { name = "crates", group_index = 2 },
+                default = { "lazydev", "lsp", "path", "snippets", "buffer" },
+                per_filetype = {
+                    -- Conjure exposes REPL completions through omnifunc
+                    clojure = { inherit_defaults = true, "omni" },
+                    fennel = { inherit_defaults = true, "omni" },
+                    hy = { inherit_defaults = true, "omni" },
+                },
+                providers = {
+                    lazydev = {
+                        name = "LazyDev",
+                        module = "lazydev.integrations.blink",
+                        score_offset = 100,
+                    },
+                },
             },
-        })
+            cmdline = { enabled = true },
+            fuzzy = { implementation = "prefer_rust_with_warning" },
+        },
+        opts_extend = { "sources.default" },
+    },
 
-        -- If you want insert `(` after select function or method item
-        local cmp_autopairs = require("nvim-autopairs.completion.cmp")
-        cmp.event:on("confirm_done", cmp_autopairs.on_confirm_done())
-    end,
+    {
+        "L3MON4D3/LuaSnip",
+        version = "v2.*",
+        build = "make install_jsregexp",
+        lazy = true,
+        dependencies = { "rafamadriz/friendly-snippets" },
+        config = function()
+            require("luasnip").setup({ enable_autosnippets = true })
+            require("luasnip.loaders.from_vscode").lazy_load()
+        end,
+    },
+
+    {
+        "iurimateus/luasnip-latex-snippets.nvim",
+        ft = { "tex", "markdown" },
+        dependencies = { "L3MON4D3/LuaSnip", "lervag/vimtex" },
+        config = function()
+            require("luasnip-latex-snippets").setup()
+        end,
+    },
+
+    {
+        "windwp/nvim-autopairs",
+        event = "InsertEnter",
+        opts = {},
+    },
 }
